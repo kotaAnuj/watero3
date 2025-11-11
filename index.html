@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoT Water Management System - Complete Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            background: #f5f5f5;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+            background: #e5e5e5;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* ========== MAP CONTROLS ========== */
+        .map-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            display: flex;
+            gap: 8px;
+            background: white;
+            padding: 8px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+
+        .map-controls button {
+            padding: 10px 16px;
+            border: none;
+            background: #f8f9fa;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .map-controls button:hover {
+            background: #e9ecef;
+            transform: translateY(-2px);
+        }
+
+        .map-controls button.active {
+            background: #1a73e8;
+            color: white;
+        }
+
+        /* ========== SETTINGS BUTTONS ========== */
+        .settings-btn {
+            position: absolute;
+            left: 20px;
+            z-index: 1000;
+            background: white;
+            border: none;
+            padding: 12px;
+            border-radius: 50%;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .settings-btn:hover {
+            box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+            transform: scale(1.05);
+        }
+
+        .settings-btn svg {
+            width: 24px;
+            height: 24px;
+            color: #333;
+        }
+
+        #deviceSettingsBtn { top: 20px; }
+        #gateWallSettingsBtn { top: 80px; }
+        #searchBtn { top: 140px; }
+
+        /* ========== SEARCH PANEL ========== */
+        .search-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            width: 350px;
+            max-height: calc(100vh - 40px);
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.15);
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            animation: slideInRight 0.3s ease;
+        }
+
+        .search-panel.active {
+            display: flex;
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .search-header {
+            padding: 16px;
+            background: linear-gradient(135deg, #1a73e8 0%, #1557b0 100%);
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .search-close {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .search-close:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .search-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .hierarchy-level {
+            margin-bottom: 14px;
+        }
+
+        .hierarchy-level label {
+            display: block;
+            font-size: 11px;
+            font-weight: 600;
+            color: #666;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .hierarchy-level select,
+        .hierarchy-level input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 13px;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .hierarchy-level select:focus,
+        .hierarchy-level input:focus {
+            outline: none;
+            border-color: #1a73e8;
+            box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.1);
+        }
+
+        .hierarchy-level select:disabled,
+        .hierarchy-level input:disabled {
+            background: #f5f5f5;
+            color: #999;
+            cursor: not-allowed;
+        }
+
+        .search-results {
+            border-top: 1px solid #e0e0e0;
+            padding: 12px 16px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .results-header {
+            font-size: 12px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .result-item {
+            padding: 10px 12px;
+            margin-bottom: 6px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 12px;
+            border-left: 3px solid transparent;
+        }
+
+        .result-item:hover {
+            background: #e9ecef;
+            border-left-color: #1a73e8;
+            transform: translateX(4px);
+        }
+
+        .result-item .item-type {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: 700;
+            margin-right: 8px;
+            color: white;
+        }
+
+        .type-ohsr { background: #2196F3; }
+        .type-gateway { background: #4CAF50; }
+        .type-gatewall { background: #9C27B0; }
+        .type-pipeline { background: #FF5722; }
+
+        /* ========== MODAL STYLES ========== */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 2000;
+            backdrop-filter: blur(4px);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            animation: modalSlide 0.3s ease;
+        }
+
+        @keyframes modalSlide {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .modal-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(135deg, #f5f7fa 0%, #f0f0f0 100%);
+        }
+
+        .modal-header h2 {
+            font-size: 18px;
+            color: #333;
+            margin: 0;
+            font-weight: 600;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 28px;
+            color: #666;
+            cursor: pointer;
+            padding: 0;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        .close-btn:hover {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .modal-body {
+            padding: 24px;
+        }
+
+        .tab-buttons {
+            display: flex;
+            gap: 0;
+            margin-bottom: 24px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .tab-btn {
+            padding: 12px 16px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            color: #666;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+            transition: all 0.2s;
+        }
+
+        .tab-btn:hover {
+            color: #333;
+            background: #f8f9fa;
+        }
+
+        .tab-btn.active {
+            color: #1a73e8;
+            border-bottom-color: #1a73e8;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.2s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #333;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 13px;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #1a73e8;
+            box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.1);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 8px;
+        }
+
+        .btn-primary {
+            background: #1a73e8;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #1557b0;
+            box-shadow: 0 2px 8px rgba(26, 115, 232, 0.3);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .btn-outline {
+            background: white;
+            color: #1a73e8;
+            border: 2px solid #1a73e8;
+        }
+
+        .btn-outline:hover {
+            background: #f8f9fa;
+        }
+
+        .info-text {
+            font-size: 12px;
+            color: #666;
+            margin-top: 10px;
+            padding: 10px 12px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            line-height: 1.6;
+            border-left: 3px solid #1a73e8;
+        }
+
+        .list-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            border-left: 3px solid #1a73e8;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .list-item:hover {
+            background: #e9ecef;
+            transform: translateX(4px);
+        }
+
+        .list-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 4px;
+        }
+
+        .list-item-subtext {
+            font-size: 11px;
+            color: #666;
+        }
+
+        .list-empty {
+            text-align: center;
+            padding: 40px 20px;
+            color: #999;
+        }
+
+        /* ========== DRAWING INDICATOR ========== */
+        .drawing-indicator {
+            position: absolute;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: #28a745;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            display: none;
+            animation: pulse 1.5s infinite;
+        }
+
+        .drawing-indicator.active {
+            display: block;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* ========== SIDE PANEL ========== */
+        .side-panel {
+            position: fixed;
+            right: -480px;
+            top: 0;
+            width: 480px;
+            height: 100vh;
+            background: white;
+            box-shadow: -5px 0 20px rgba(0,0,0,0.3);
+            transition: right 0.3s ease;
+            z-index: 2000;
+            overflow-y: auto;
+        }
+
+        .side-panel.active {
+            right: 0;
+        }
+
+        .panel-header {
+            padding: 20px;
+            background: linear-gradient(135deg, #1a73e8 0%, #1557b0 100%);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .panel-header.gatewall {
+            background: linear-gradient(135deg, #9C27B0 0%, #7B1FA2 100%);
+        }
+
+        .panel-header.pipeline {
+            background: linear-gradient(135deg, #FF5722 0%, #E64A19 100%);
+        }
+
+        .panel-header h2 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .panel-close-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .panel-close-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: scale(1.1);
+        }
+
+        .panel-tabs {
+            display: flex;
+            gap: 0;
+            padding: 0 20px;
+            border-bottom: 2px solid #e0e0e0;
+            background: white;
+            position: sticky;
+            top: 60px;
+            z-index: 9;
+        }
+
+        .panel-tab-btn {
+            padding: 12px 16px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+            transition: all 0.2s;
+        }
+
+        .panel-tab-btn:hover {
+            color: #333;
+        }
+
+        .panel-tab-btn.active {
+            color: #1a73e8;
+            border-bottom-color: #1a73e8;
+        }
+
+        .panel-section {
+            padding: 18px 20px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .section-header h3 {
+            margin: 0;
+            font-size: 14px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 12px;
+        }
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            color: #666;
+            font-weight: 500;
+        }
+
+        .detail-value {
+            color: #333;
+            font-weight: 600;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .status-active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-inactive {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status-fault {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .flow-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+            margin: 12px 0;
+        }
+
+        .flow-btn {
+            padding: 10px 12px;
+            border: 2px solid #e0e0e0;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 12px;
+            font-weight: 600;
+            min-width: 100px;
+        }
+
+        .flow-btn:hover {
+            background: #f0f0f0;
+            border-color: #1a73e8;
+        }
+
+        .flow-btn.active {
+            background: #1a73e8;
+            color: white;
+            border-color: #1a73e8;
+        }
+
+        /* ========== HISTORY POPUP ========== */
+        .history-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 3000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .history-modal.active {
+            display: flex;
+        }
+
+        .history-content {
+            background: white;
+            border-radius: 12px;
+            width: 95%;
+            height: 95vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+
+        .history-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(135deg, #1a73e8 0%, #1557b0 100%);
+            color: white;
+        }
+
+        .history-header h2 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .history-close-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .history-close-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .history-controls {
+            padding: 16px 24px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .history-filter {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .history-filter label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .history-filter input {
+            padding: 8px 12px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .history-table {
+            flex: 1;
+            overflow: auto;
+            padding: 16px 24px;
+        }
+
+        .history-table table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .history-table th {
+            background: #f0f0f0;
+            padding: 12px 8px;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            border-bottom: 2px solid #e0e0e0;
+            position: sticky;
+            top: 0;
+            cursor: pointer;
+        }
+
+        .history-table th:hover {
+            background: #e9ecef;
+        }
+
+        .history-table td {
+            padding: 12px 8px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .history-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .history-actions {
+            padding: 16px 24px;
+            border-top: 1px solid #e0e0e0;
+            background: #f8f9fa;
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+        }
+
+        /* ========== NOTIFICATIONS ========== */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 14px 20px;
+            background: #1a73e8;
+            color: white;
+            border-radius: 6px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            z-index: 10000;
+            font-size: 13px;
+            font-weight: 500;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .notification.success { background: #28a745; }
+        .notification.error { background: #dc3545; }
+        .notification.warning { background: #ffc107; color: #333; }
+        .notification.info { background: #17a2b8; }
+
+        /* ========== RESPONSIVE ========== */
+        @media (max-width: 768px) {
+            .side-panel {
+                width: 100%;
+                right: -100%;
+            }
+
+            .search-panel {
+                width: 100%;
+                right: -100%;
+                top: 0;
+                max-height: 100vh;
+            }
+
+            .modal-content {
+                width: 95%;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ========== SCROLLBAR ========== */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="map-container">
+        <div id="map"></div>
+
+        <!-- ===== SETTINGS BUTTONS ===== -->
+        <button class="settings-btn" id="deviceSettingsBtn" title="Device Management">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path>
+            </svg>
+        </button>
+
+        <button class="settings-btn" id="gateWallSettingsBtn" title="Gate Wall Management">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+            </svg>
+        </button>
+
+        <button class="settings-btn" id="searchBtn" title="Search Devices">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+            </svg>
+        </button>
+
+        <!-- ===== DRAWING INDICATOR ===== -->
+        <div class="drawing-indicator" id="drawingIndicator">
+            🎨 Drawing Mode - Click to add points • Double-tap to finish segment
+        </div>
+
+        <!-- ===== SEARCH PANEL ===== -->
+        <div class="search-panel" id="searchPanel">
+            <div class="search-header">
+                🔍 Hierarchical Search
+                <button class="search-close" onclick="toggleSearchPanel()">&times;</button>
+            </div>
+            <div class="search-content">
+                <div class="hierarchy-level">
+                    <label>Country</label>
+                    <select id="searchCountry" onchange="onCountryChange()">
+                        <option value="">Select Country</option>
+                        <option value="India">India</option>
+                    </select>
+                </div>
+
+                <div class="hierarchy-level">
+                    <label>State</label>
+                    <select id="searchState" disabled onchange="onStateChange()">
+                        <option value="">Select State</option>
+                    </select>
+                </div>
+
+                <div class="hierarchy-level">
+                    <label>District</label>
+                    <select id="searchDistrict" disabled onchange="onDistrictChange()">
+                        <option value="">Select District</option>
+                    </select>
+                </div>
+
+                <div class="hierarchy-level">
+                    <label>Mandal</label>
+                    <select id="searchMandal" disabled onchange="onMandalChange()">
+                        <option value="">Select Mandal</option>
+                    </select>
+                </div>
+
+                <div class="hierarchy-level">
+                    <label>Habitation</label>
+                    <select id="searchHabitation" disabled onchange="onHabitationChange()">
+                        <option value="">Select Habitation</option>
+                    </select>
+                </div>
+
+                <div class="hierarchy-level">
+                    <label>🔎 Search by Name/ID</label>
+                    <input type="text" id="searchQuery" placeholder="Type device name or ID..." oninput="onSearchQuery(this.value)">
+                </div>
+            </div>
+
+            <div class="search-results" id="searchResults" style="display: none;">
+                <div class="results-header">Search Results</div>
+                <div id="searchResultsList"></div>
+            </div>
+        </div>
+
+        <!-- ===== MAP CONTROLS ===== -->
+        <div class="map-controls">
+            <button class="active" onclick="changeMapLayer('satellite')" id="btn-satellite">🛰️ Satellite</button>
+            <button onclick="changeMapLayer('street')" id="btn-street">🗺️ Street</button>
+            <button onclick="changeMapLayer('terrain')" id="btn-terrain">⛰️ Terrain</button>
+            <button onclick="changeMapLayer('dark')" id="btn-dark">🌙 Dark</button>
+        </div>
+    </div>
+
+    <!-- ===== DEVICE SETTINGS MODAL ===== -->
+    <div class="modal" id="deviceModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📱 Device Management</h2>
+                <button class="close-btn" onclick="closeModal('deviceModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="tab-buttons">
+                    <button class="tab-btn active" onclick="switchTab('device', 'add')">➕ Add Device</button>
+                    <button class="tab-btn" onclick="switchTab('device', 'list')">📋 Device List</button>
+                    <button class="tab-btn" onclick="switchTab('device', 'data')">💾 Import/Export</button>
+                </div>
+
+                <!-- ADD DEVICE TAB -->
+                <div class="tab-content active" id="device-add-tab">
+                    <div class="form-group">
+                        <label>Country</label>
+                        <select id="deviceCountry">
+                            <option value="India">India</option>
+                        </select>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>State</label>
+                            <input type="text" id="deviceState" placeholder="e.g., Telangana">
+                        </div>
+                        <div class="form-group">
+                            <label>District</label>
+                            <input type="text" id="deviceDistrict" placeholder="e.g., Warangal">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Mandal</label>
+                            <input type="text" id="deviceMandal" placeholder="e.g., Warangal Urban">
+                        </div>
+                        <div class="form-group">
+                            <label>Habitation</label>
+                            <input type="text" id="deviceHabitation" placeholder="e.g., Hanamkonda">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Device Name *</label>
+                            <input type="text" id="deviceName" placeholder="e.g., OHSR Tank 1">
+                        </div>
+                        <div class="form-group">
+                            <label>Device ID *</label>
+                            <input type="text" id="deviceId" placeholder="e.g., OHSR001">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Device Type *</label>
+                            <select id="deviceType">
+                                <option value="ohsr">OHSR Tank</option>
+                                <option value="gateway">Gateway</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Capacity (Liters)</label>
+                            <input type="number" id="deviceCapacity" placeholder="1000" value="1000">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Latitude *</label>
+                            <input type="number" id="deviceLat" step="0.000001" placeholder="17.385000">
+                        </div>
+                        <div class="form-group">
+                            <label>Longitude *</label>
+                            <input type="number" id="deviceLng" step="0.000001" placeholder="78.486000">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Altitude (meters)</label>
+                        <input type="number" id="deviceAlt" placeholder="100" value="100">
+                    </div>
+
+                    <button class="btn btn-primary" onclick="addDevice()">✅ Add Device</button>
+                    <div class="info-text">
+                        💡 Tip: Right-click on the map to auto-fill coordinates
+                    </div>
+                </div>
+
+                <!-- DEVICE LIST TAB -->
+                <div class="tab-content" id="device-list-tab">
+                    <div id="deviceListContainer" style="max-height: 400px; overflow-y: auto;">
+                        <div class="list-empty">No devices added yet</div>
+                    </div>
+                </div>
+
+                <!-- IMPORT/EXPORT TAB -->
+                <div class="tab-content" id="device-data-tab">
+                    <button class="btn btn-success" onclick="exportAllData()">📥 Export All Data (JSON)</button>
+                    <input type="file" id="importFile" accept=".json" style="display: none;" onchange="importData(event)">
+                    <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()">📤 Import Data (JSON)</button>
+                    <button class="btn btn-danger" onclick="clearAllData()">🗑️ Clear All Data</button>
+                    <div class="info-text">
+                        📌 Export all devices, gate walls, and pipelines to JSON format, or import previously saved data. This will clear all existing data before importing.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== GATE WALL SETTINGS MODAL ===== -->
+    <div class="modal" id="gateWallModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🚧 Gate Wall Management</h2>
+                <button class="close-btn" onclick="closeModal('gateWallModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="tab-buttons">
+                    <button class="tab-btn active" onclick="switchTab('gatewall', 'add')">➕ Add Gate Wall</button>
+                    <button class="tab-btn" onclick="switchTab('gatewall', 'pipeline')">🎨 Draw Pipeline</button>
+                    <button class="tab-btn" onclick="switchTab('gatewall', 'list')">📋 Gate Wall List</button>
+                </div>
+
+                <!-- ADD GATE WALL TAB -->
+                <div class="tab-content active" id="gatewall-add-tab">
+                    <div class="form-group">
+                        <label>Country</label>
+                        <select id="gwCountry">
+                            <option value="India">India</option>
+                        </select>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>State</label>
+                            <input type="text" id="gwState" placeholder="e.g., Telangana">
+                        </div>
+                        <div class="form-group">
+                            <label>District</label>
+                            <input type="text" id="gwDistrict" placeholder="e.g., Warangal">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Mandal</label>
+                            <input type="text" id="gwMandal" placeholder="e.g., Warangal Urban">
+                        </div>
+                        <div class="form-group">
+                            <label>Habitation</label>
+                            <input type="text" id="gwHabitation" placeholder="e.g., Hanamkonda">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Gate Wall Name *</label>
+                        <input type="text" id="gwName" placeholder="e.g., Main Gate 1">
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Gate Wall Type *</label>
+                            <select id="gwType">
+                                <option value="straight">Straight Flow</option>
+                                <option value="t-junction">T-Junction (3-way)</option>
+                                <option value="cross">Cross Junction (4-way)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Initial Flow Direction</label>
+                            <select id="gwFlowDir">
+                                <option value="none">⛔ Closed</option>
+                                <option value="straight">➡️ Straight</option>
+                                <option value="left">⬅️ Left</option>
+                                <option value="right">➡️ Right</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Latitude *</label>
+                            <input type="number" id="gwLat" step="0.000001" placeholder="17.385000">
+                        </div>
+                        <div class="form-group">
+                            <label>Longitude *</label>
+                            <input type="number" id="gwLng" step="0.000001" placeholder="78.486000">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Altitude (meters)</label>
+                        <input type="number" id="gwAlt" placeholder="100" value="100">
+                    </div>
+
+                    <button class="btn btn-primary" onclick="addGateWall()">✅ Add Gate Wall</button>
+                    <div class="info-text">
+                        💡 Tip: Right-click on the map to auto-fill coordinates
+                    </div>
+                </div>
+
+                <!-- DRAW PIPELINE TAB -->
+                <div class="tab-content" id="gatewall-pipeline-tab">
+                    <button class="btn btn-success" id="drawPipelineBtn" onclick="toggleDrawPipeline()">
+                        🎨 Start Drawing Pipeline
+                    </button>
+                    <div class="info-text">
+                        <strong>📍 How to draw pipelines:</strong><br>
+                        • Click "Start Drawing" to begin<br>
+                        • Click on map to add points<br>
+                        • Double-click to start new segment<br>
+                        • Click near devices/gate walls to auto-connect<br>
+                        • Click "Finish" when complete<br>
+                        <br>
+                        <strong>Note:</strong> Map navigation is locked during drawing mode
+                    </div>
+                </div>
+
+                <!-- GATE WALL LIST TAB -->
+                <div class="tab-content" id="gatewall-list-tab">
+                    <div id="gateWallListContainer" style="max-height: 400px; overflow-y: auto;">
+                        <div class="list-empty">No gate walls added yet</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== DETAILS SIDE PANEL ===== -->
+    <div class="side-panel" id="detailsPanel">
+        <div class="panel-header" id="panelHeader">
+            <h2 id="panelTitle">Details</h2>
+            <button class="panel-close-btn" onclick="closeDetailsPanel()">&times;</button>
+        </div>
+        <div class="panel-tabs" id="panelTabs" style="display: none;">
+            <button class="panel-tab-btn active" onclick="switchPanelTab('static')">📋 Info</button>
+            <button class="panel-tab-btn" onclick="switchPanelTab('live')">📊 Live Data</button>
+            <button class="panel-tab-btn" onclick="switchPanelTab('history')">📈 History</button>
+        </div>
+        <div id="panelContent">
+            <!-- Content will be loaded dynamically -->
+        </div>
+    </div>
+
+    <!-- ===== HISTORY POPUP ===== -->
+    <div class="history-modal" id="historyModal">
+        <div class="history-content">
+            <div class="history-header">
+                <h2 id="historyTitle">📊 Device History</h2>
+                <button class="history-close-btn" onclick="closeHistoryModal()">&times;</button>
+            </div>
+
+            <div class="history-controls">
+                <div class="history-filter">
+                    <label>📅 From Date:</label>
+                    <input type="date" id="historyFromDate">
+                    <label>📅 To Date:</label>
+                    <input type="date" id="historyToDate">
+                    <button class="btn btn-outline" onclick="applyHistoryFilter()" style="width: auto; margin: 0; padding: 8px 16px;">Filter</button>
+                    <button class="btn btn-outline" onclick="resetHistoryFilter()" style="width: auto; margin: 0; padding: 8px 16px;">Reset</button>
+                </div>
+                <div style="flex: 1;"></div>
+                <button class="btn btn-success" onclick="exportHistoryToCSV()" style="width: auto; margin: 0; padding: 10px 16px;">📥 Export CSV</button>
+            </div>
+
+            <div class="history-table">
+                <table id="historyTable">
+                    <thead>
+                        <tr>
+                            <th onclick="sortHistoryTable('timestamp')">Timestamp ⬍</th>
+                            <th>Water Level</th>
+                            <th>Pressure</th>
+                            <th>Flow Rate</th>
+                            <th>pH Level</th>
+                            <th>Temperature</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- History rows will be added here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="history-actions">
+                <span id="historyCount" style="color: #666; font-size: 12px;">0 records</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== SCRIPTS ===== -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
